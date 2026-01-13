@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  # PostgreSQL
+  postgres:
+    image: postgres:15
+    container_name: procurement_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: procurement_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init_scripts:/docker-entrypoint-initdb.d
+    networks:
+      - procurement_network
+
+  # HDFS Namenode
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: procurement_namenode
+    environment:
+      - CLUSTER_NAME=procurement_cluster
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+      - HDFS_CONF_dfs_permissions_enabled=false
+      - HDFS_CONF_dfs_webhdfs_enabled=true
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+      - ./data:/data
+    networks:
+      - procurement_network
+
+  # HDFS Datanode
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: procurement_datanode
+    environment:
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    volumes:
+      - datanode_data:/hadoop/dfs/data
+    depends_on:
+      - namenode
+    networks:
+      - procurement_network
+
+  # Trino (sans Hive Metastore externe)
+  trino:
+    image: trinodb/trino:400
+    container_name: procurement_trino
+    hostname: trino
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config/presto/config.properties:/etc/trino/config.properties
+      - ./config/presto/catalog:/etc/trino/catalog
+      - ./config/presto/core-site.xml:/etc/trino/core-site.xml
+    depends_on:
+      - namenode
+      - postgres
+    networks:
+      - procurement_network
+
+  # Python
+  python_env:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    container_name: procurement_python
+    volumes:
+      - ./:/app
+      - ./data:/app/data
+    working_dir: /app
+    depends_on:
+      - postgres
+      - namenode
+    networks:
+      - procurement_network
+    command: tail -f /dev/null
+
+volumes:
+  postgres_data:
+  namenode_data:
+  datanode_data:
+
+networks:
+  procurement_network:
+    driver: bridge

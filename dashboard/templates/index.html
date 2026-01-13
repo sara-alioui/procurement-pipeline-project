@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline Procurement - Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        
+        .stat-card .label {
+            color: #666;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .dates-section {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .dates-section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .date-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .date-badge {
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .date-badge:hover {
+            background: #764ba2;
+        }
+        
+        .orders-section {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .orders-section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        th {
+            background: #f8f9fa;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Pipeline de Procurement - Dashboard</h1>
+            <p>Visualisation en temps réel des données du pipeline</p>
+        </div>
+        
+        <div class="stats-grid" id="stats">
+            <div class="loading">
+                <div class="spinner"></div>
+                Chargement des statistiques...
+            </div>
+        </div>
+        
+        <div class="dates-section">
+            <h2>📅 Dates traitées</h2>
+            <div class="date-list" id="dates">
+                <div class="loading">Chargement...</div>
+            </div>
+        </div>
+        
+        <div class="orders-section">
+            <h2>📦 Commandes par date</h2>
+            <div id="orders">
+                <p style="text-align: center; padding: 20px; color: #666;">
+                    Sélectionnez une date ci-dessus pour voir les détails
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Charger les statistiques
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+                
+                const statsHtml = `
+                    <div class="stat-card">
+                        <div class="label">SKUs Commandés</div>
+                        <div class="number">${data.total_skus_ordered}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Unités Totales</div>
+                        <div class="number">${data.total_units_ordered.toLocaleString()}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Dates Traitées</div>
+                        <div class="number">${data.dates_processed}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">Commandes Générées</div>
+                        <div class="number">${data.supplier_orders_generated}</div>
+                    </div>
+                `;
+                
+                document.getElementById('stats').innerHTML = statsHtml;
+                
+                // Afficher les dates
+                const datesHtml = data.dates.map(date => 
+                    `<div class="date-badge" onclick="loadOrders('${date}')">${date}</div>`
+                ).join('');
+                
+                document.getElementById('dates').innerHTML = datesHtml;
+                
+            } catch (error) {
+                console.error('Erreur:', error);
+                document.getElementById('stats').innerHTML = '<p style="color: red; text-align: center;">Erreur de chargement</p>';
+            }
+        }
+        
+        // Charger les commandes d'une date
+        async function loadOrders(date) {
+            document.getElementById('orders').innerHTML = '<div class="loading"><div class="spinner"></div>Chargement...</div>';
+            
+            try {
+                const response = await fetch(`/api/orders/${date}`);
+                const data = await response.json();
+                
+                if (data.length === 0) {
+                    document.getElementById('orders').innerHTML = '<p style="text-align: center; padding: 20px; color: #666;">Aucune commande pour cette date</p>';
+                    return;
+                }
+                
+                const tableHtml = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>SKU</th>
+                                <th>Produit</th>
+                                <th>Fournisseur</th>
+                                <th>Net Demand</th>
+                                <th>Quantité Commandée</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.map(order => `
+                                <tr>
+                                    <td>${order.sku}</td>
+                                    <td>${order.product_name}</td>
+                                    <td>Fournisseur ${order.supplier_id}</td>
+                                    <td>${order.net_demand}</td>
+                                    <td><strong>${order.order_quantity}</strong></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                
+                document.getElementById('orders').innerHTML = tableHtml;
+                
+            } catch (error) {
+                console.error('Erreur:', error);
+                document.getElementById('orders').innerHTML = '<p style="color: red; text-align: center;">Erreur de chargement</p>';
+            }
+        }
+        
+        // Charger au démarrage
+        loadStats();
+    </script>
+</body>
+</html>
